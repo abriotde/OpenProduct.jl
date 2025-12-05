@@ -211,62 +211,70 @@ function search(dbConnection::DBInterface.Connection, producer::OpenProductProdu
 	end
 
 	# Search by Address
-	res = DBInterface.execute(mysql_get_sqlSearchAdress(dbConnection), [
-		lowercase(strip(producer.address)), producer.postCode, lowercase(strip(producer.city))
-	])
-	for producerDB in res
-		prod = Dict(propertynames(producerDB) .=> values(producerDB))
-		push!(producers, prod)
-	end
-	# println("After search() by address (",lowercase(producer.address), producer.postCode, lowercase(producer.city),") : ", producers)
-	len = length(producers)
-	if len==1
-		return producers[1]
-	elseif len>1
-		throw("Many producers found with address = "*
-			producer.address*" "*string(producer.postCode)*" "*producer.city)
+	if !ismissing(producer.address) && !ismissing(producer.postCode) && !ismissing(producer.city)
+		res = DBInterface.execute(mysql_get_sqlSearchAdress(dbConnection), [
+			lowercase(strip(producer.address)), producer.postCode, lowercase(strip(producer.city))
+		])
+		for producerDB in res
+			prod = Dict(propertynames(producerDB) .=> values(producerDB))
+			push!(producers, prod)
+		end
+		# println("After search() by address (",lowercase(producer.address), producer.postCode, lowercase(producer.city),") : ", producers)
+		len = length(producers)
+		if len==1
+			return producers[1]
+		elseif len>1
+			throw("Many producers found with address = "*
+				producer.address*" "*string(producer.postCode)*" "*producer.city)
+		end
+		if (ismissing(producer.lat) || producer.lat==0) || 
+			(ismissing(producer.lon) || producer.lon==0)
+			complete(producer)
+		end
 	end
 
 	# Search by Siret Number
-	res = DBInterface.execute(mysql_get_sqlSearchSiretNumber(dbConnection), [producer.siret])
-	for producerDB in res
-		prod = Dict(propertynames(producerDB) .=> values(producerDB))
-		push!(producers, prod)
-	end
-	len = length(producers)
-	if len==1
-		return producers[1]
-	elseif len>1
-		throw("Many producers found with siret number = "*producer.siret)
+	if !ismissing(producer.siret)
+		res = DBInterface.execute(mysql_get_sqlSearchSiretNumber(dbConnection), [producer.siret])
+		for producerDB in res
+			prod = Dict(propertynames(producerDB) .=> values(producerDB))
+			push!(producers, prod)
+		end
+		len = length(producers)
+		if len==1
+			return producers[1]
+		elseif len>1
+			throw("Many producers found with siret number = "*producer.siret)
+		end
 	end
 
 
 	# Search by lat/lon
-	if producer.lat==0 || producer.lon==0
-		complete(producer)
-	end
-	name = producer.name
-	if name == ""
-		name = "XXXXXXXXXX"
-	end
-	lat = producer.lat
-	lon = producer.lon
-	res = DBInterface.execute(mysql_get_sqlSearchXY(dbConnection), [lat, lon])
-	producers = []
-	numrows = 0
-	for producerDB in res
-		numrows += 1
-		# TODO : avoid use Dict() when just one row.
-		prod = Dict(propertynames(producerDB) .=> values(producerDB))
-		push!(producers, prod)
-	end
-	len = length(producers)
-	if len==1
-		return producers[1]
-	elseif len>1
-		# println("\nsearch() => ",len," choice :")
-		# return chooseTheBest(producers)
-		throw("Many producers found with similar location = "*string(lat)*","*string(lon))
+	if (!ismissing(producer.lat) && producer.lat!=0) &&
+		(!ismissing(producer.lon) && producer.lon!=0)
+		name = producer.name
+		if name == ""
+			name = "XXXXXXXXXX"
+		end
+		lat = producer.lat
+		lon = producer.lon
+		res = DBInterface.execute(mysql_get_sqlSearchXY(dbConnection), [lat, lon])
+		producers = []
+		numrows = 0
+		for producerDB in res
+			numrows += 1
+			# TODO : avoid use Dict() when just one row.
+			prod = Dict(propertynames(producerDB) .=> values(producerDB))
+			push!(producers, prod)
+		end
+		len = length(producers)
+		if len==1
+			return producers[1]
+		elseif len>1
+			# println("\nsearch() => ",len," choice :")
+			# return chooseTheBest(producers)
+			throw("Many producers found with similar location = "*string(lat)*","*string(lon))
+		end
 	end
 	nothing
 end
@@ -328,11 +336,12 @@ function update(dbConnection::DBInterface.Connection, producerDB::Dict{Symbol, A
 		val = missing
 		field_str = string(field)
 		m = match(regexWebsiteField, field_str)
-		if m!=nothing
+		if !isnothing(m)
 			val = get(producer2.website, parse(Int, m[1]), missing)
 		else
 			val = getfield(producer2, field)
 		end
+		println("For ",field, " : ", dbVal," => ", val)
 		ok, postSQL = getUpdateVal(producerDB, field, dbVal, val, force)
 		if ok
 			# println("DBval1:'",dbVal,"'(",typeof(dbVal),"); val:'",val,"'(",typeof(val),")")

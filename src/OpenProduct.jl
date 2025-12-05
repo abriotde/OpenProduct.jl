@@ -16,6 +16,7 @@ if ismissing(SIMULMODE) || ! (typeof(SIMULMODE) <: Bool)
 	exit(1)
 end
 
+include("producer.jl")
 include("utils.jl")
 include("tag.jl")
 include("product.jl")
@@ -31,6 +32,7 @@ export getXYFromAddress
 export getXYFromAddress2
 export OpenProductProducer
 export insertOnDuplicateUpdate
+export update
 export complete
 export search
 

@@ -1,8 +1,8 @@
 
 mutable struct OpenProductProducer
-	lat::AbstractFloat
-	lon::AbstractFloat
-	score::AbstractFloat
+	lat::Union{Missing, AbstractFloat}
+	lon::Union{Missing, AbstractFloat}
+	score::Union{Missing, AbstractFloat}
 	name::AbstractString
 	firstname::Union{Missing, AbstractString}
 	lastname::Union{Missing, AbstractString}
@@ -14,16 +14,16 @@ mutable struct OpenProductProducer
 	siret::Union{Missing, AbstractString}
 	email::Union{Missing, AbstractString}
 	website::Vector{Union{Missing, AbstractString}}
-	shortDescription::AbstractString
-	text::AbstractString
+	shortDescription::Union{Missing, AbstractString}
+	text::Union{Missing, AbstractString}
 	sourcekey::Union{Missing, AbstractString}
 	imageurl::Union{Missing, AbstractString}
 	openingHours::Union{Missing, AbstractString}
-	categories::AbstractString
-	startdate::AbstractString
+	categories::Union{Missing, AbstractString}
+	startdate::Union{Missing, AbstractString}
 	enddate::Union{Missing, AbstractString}
 	lastUpdateDate::DateTime
-	tag::Int
+	tag::Union{Missing, Int}
 end
 OpenProductProducer() = OpenProductProducer(
 	0.0,0.0,0.0,
@@ -42,9 +42,9 @@ OpenProductProducer() = OpenProductProducer(
 	0
 )
 mutable struct OpenProductProducer2
-	latitude::AbstractFloat
-	longitude::AbstractFloat
-	company_name::String
+	latitude::Union{Missing, AbstractFloat}
+	longitude::Union{Missing, AbstractFloat}
+	company_name::Union{Missing, String}
 	firstname::Union{Missing, String}
 	lastname::Union{Missing, String}
 	city::Union{Missing, String}
@@ -55,16 +55,16 @@ mutable struct OpenProductProducer2
 	siret_number::Union{Missing, String}
 	email::Union{Missing, String}
 	website::Vector{Union{Missing, String}}
-	short_description::String
-	description::String
+	short_description::Union{Missing, String}
+	description::Union{Missing, String}
 	sourcekey::Union{Missing, String}
 	imageurl::Union{Missing, String}
 	opening_hours::Union{Missing, String}
-	category::String
-	startdate::String
+	category::Union{Missing, String}
+	startdate::Union{Missing, String}
 	closed_at::Union{Missing, String}
 	lastUpdateDate::DateTime
-	tag::Int
+	tag::Union{Missing, Int}
 end
 
 OpenProductProducer2(p::OpenProductProducer) = OpenProductProducer2(
