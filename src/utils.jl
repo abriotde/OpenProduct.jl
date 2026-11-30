@@ -110,6 +110,11 @@ function getKey(array::Dict, keys, defaultValue=nothing)
 	defaultValue
 end
 
+# Markers of a "not found" page served with HTTP 200. Checked on real pages: present on a missing
+# cagette page, absent on existing ones.
+const SOFT_404_MARKERS = ["NEXT_HTTP_ERROR_FALLBACK;404"]
+isSoft404(body::AbstractString) = any(m -> occursin(m, body), SOFT_404_MARKERS)
+
 function getWebSiteStatus(url; dbConnection=nothing)
 	# println("getWebSiteStatus(",url,")")
 	websiteStatus = "unknown"
@@ -117,18 +122,27 @@ function getWebSiteStatus(url; dbConnection=nothing)
 		r = HTTP.get(url, request_timeout=30, connect_timeout=30, status_exception=false)
 		# println("Response:",r)
 		if r.status==200
-			websiteStatus = "ok"
-		elseif r.status==404
-			println("=> ",r.status, "; URL:",url)
+			# Soft 404: some sites (Next.js, e.g. app.cagette.net) answer 200 for a missing page.
+			if isSoft404(String(copy(r.body)))
+				websiteStatus = "400"
+			else
+				websiteStatus = "ok"
+			end
 		elseif r.status>=400 && r.status<500
 			websiteStatus = "400"
 		elseif r.status==500 || r.status==503
 			websiteStatus = "ko"
+		elseif r.status>=500 && r.status<600
+			websiteStatus = "500"
 		else
 			println(" =>",r.status, "; URL:",url)
 		end
 	catch  err
-		if isa(err, HTTP.ConnectError)
+		if isa(err, HTTP.DNSError)
+			websiteStatus = "DnsError"
+		elseif isa(err, HTTP.TLSHandshakeError)
+			websiteStatus = "TlsError"
+		elseif isa(err, HTTP.ConnectError)
 			websiteStatus = "ConnectionError"
 		elseif isa(err, ArgumentError)
 			m = match(getRegexHttpSchema(), url)
@@ -144,14 +158,15 @@ function getWebSiteStatus(url; dbConnection=nothing)
 				end
 				return ok
 			end
-			println("ERROR:",err)
-			exit(1);
-		elseif isa(err, HTTP.Exceptions.StatusError)
-			websiteStatus = "400"
-			println("Status: for ", err)
-			exit(1)
-		else
 			println("ERROR:",err," for ", url)
+			websiteStatus = "InvalidUrl"
+		elseif isa(err, HTTP.Exceptions.StatusError)
+			println("Status: for ", err)
+			websiteStatus = "400"
+		else
+			# Timeouts, I/O errors, unexpected errors: never leave the status 'unknown'.
+			println("ERROR:",err," for ", url)
+			websiteStatus = "ConnectionError"
 		end
 	end
 	# print("getWebSiteStatus(",url,") => ", websiteStatus)
