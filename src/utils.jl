@@ -114,7 +114,7 @@ function getWebSiteStatus(url; dbConnection=nothing)
 	# println("getWebSiteStatus(",url,")")
 	websiteStatus = "unknown"
 	try
-		r = HTTP.get(url, timeout=30, status_exception=false)
+		r = HTTP.get(url, request_timeout=30, connect_timeout=30, status_exception=false)
 		# println("Response:",r)
 		if r.status==200
 			websiteStatus = "ok"
@@ -137,9 +137,9 @@ function getWebSiteStatus(url; dbConnection=nothing)
 				ok = getWebSiteStatus(newUrl)
 				if ok=="ok" && !isnothing(dbConnection)
 					println("Change URL : ",url," => ",newUrl)
-					sql2 = "UPDATE producer
-						SET website='"*newUrl*"'
-						WHERE website='"*url*"'"
+					sql2 = "UPDATE producers
+						SET website_1='"*newUrl*"'
+						WHERE website_1='"*url*"'"
 					DBInterface.execute(dbConnection, sql2)
 				end
 				return ok
