@@ -279,7 +279,24 @@ function search(dbConnection::DBInterface.Connection, producer::OpenProductProdu
 	nothing
 end
 
-@memoize function mysql_get_sqlInsert(dbConnection)
+# SQL literal of a value (for logs only : the queries are executed with bound parameters).
+function sql_literal(v)::String
+	(ismissing(v) || isnothing(v)) && return "NULL"
+	v isa Bool && return v ? "TRUE" : "FALSE"
+	v isa Number && return string(v)
+	"'" * replace(string(v), "'" => "''") * "'"
+end
+
+# Executable SQL : the placeholders $1, $2... of `sql` are replaced by the SQL literals of `values`.
+function sql_executable(sql::AbstractString, values)::String
+	replace(sql, r"\$([0-9]+)" => m -> begin
+		i = parse(Int, m[2:end])
+		i <= length(values) ? sql_literal(values[i]) : m
+	end) * ";"
+end
+
+# Text of the prepared insert query.
+@memoize function mysql_sqlInsert_text()::String
 	sql::String = "Insert into producers (latitude, longitude"
 	for field in PRODUCER_UPDATE_FIELDS
 		sql *= ",\""*field*"\""
@@ -291,7 +308,10 @@ end
 		i+=1
 	end
 	sql *= ")"
-	sqlInsert = DBInterface.prepare(dbConnection, sql)
+	sql
+end
+@memoize function mysql_get_sqlInsert(dbConnection)
+	DBInterface.prepare(dbConnection, mysql_sqlInsert_text())
 end
 function insert(dbConnection::DBInterface.Connection,
 		producer::OpenProductProducer)::Int32
@@ -305,7 +325,7 @@ function insert(dbConnection::DBInterface.Connection,
 	values = vcat(values, [producer.shortDescription, producer.text, 
 		producer.openingHours, producer.categories, producer.tag])
 	sql = mysql_get_sqlInsert(dbConnection)
-	println("SQL:", sql, "; ", values)
+	println("> SQL: ",sql_executable(mysql_sqlInsert_text(), values))
 	if !SIMULMODE
 		results = DBInterface.execute(sql, values)
 		# v = DBInterface.lastrowid(results)
@@ -353,7 +373,7 @@ function update(dbConnection::DBInterface.Connection, producerDB::Dict{Symbol, A
 	end
 	if sql!=""
 		sql = "UPDATE producers SET "*sql*" WHERE id=" * string(producerDB[:id])
-		println("SQL:",sql,";", values)
+		println("> SQL: ",sql_executable(sql, values))
 		if !SIMULMODE
 			res = DBInterface.execute(dbConnection, sql, values)
 		end
@@ -480,7 +500,7 @@ end
 
 function getTagIdDefaultInsert(tagname::AbstractString)::Int32
 	println("TODO : getTagIdDefaultInsert()")
-	# results = DBInterface.execute(mysql_get_sqlSelectTag(dbConnection), [tagname])
+	# results = DBInterface.execute(_sqlSelectTag(dbConnection), [tagname])
 	# for res in results
 	# 	return res[:id]
 	# end
